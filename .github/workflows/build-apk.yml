@@ -1,0 +1,40 @@
+name: Build THAMO APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract Android project
+        run: |
+          ZIP=$(find . -maxdepth 1 -name '*.zip' -print -quit)
+          test -n "$ZIP"
+          mkdir -p /tmp/thamo
+          unzip -q "$ZIP" -d /tmp/thamo
+          ROOT=$(dirname "$(find /tmp/thamo -name gradlew -type f -print -quit)")
+          test -f "$ROOT/gradlew"
+          rsync -a --exclude='.github' "$ROOT"/ ./
+          chmod +x gradlew
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build APK
+        run: ./gradlew testDebugUnitTest assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: THAMO-3.3-APK
+          path: app/build/outputs/apk/debug/*.apk
